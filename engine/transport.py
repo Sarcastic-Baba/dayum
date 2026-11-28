@@ -93,7 +93,9 @@ class SmtpImapTransport:
         m = self._imap()
         try:
             m.select(self.inbox_folder, readonly=True)  # readonly: never mutate \Seen flags
-            typ, data = m.search(None, "SINCE", since)
+            # Only replies to our RFQs are fetched — never the rest of the inbox.
+            typ, data = m.search(None, "SINCE", since, "OR", "HEADER", "In-Reply-To",
+                                 '"boxsource.local"', "SUBJECT", '"Request for quotation"')
             out = []
             for num in (data[0].split() if typ == "OK" and data else []):
                 typ, parts = m.fetch(num, "(RFC822)")
@@ -110,8 +112,11 @@ def open_transport(cfg):
     from .config import resolve
 
     e = cfg["email"]
-    if e["transport"] == "file":
+    kind = e["transport"]
+    if kind == "auto":  # real email only when a mailbox is configured in .env
+        kind = "smtp" if os.environ.get("SMTP_HOST") and os.environ.get("SMTP_PASS") else "file"
+    if kind == "file":
         return FileTransport(resolve(cfg, e["outbox_dir"]), resolve(cfg, e["inbox_dir"]))
-    if e["transport"] == "smtp":
+    if kind == "smtp":
         return SmtpImapTransport(cfg)
-    raise ValueError(f"unknown email transport {e['transport']!r}")
+    raise ValueError(f"unknown email transport {kind!r}")

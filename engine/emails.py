@@ -4,6 +4,7 @@ reused verbatim on every retry, so the approver sees exactly what is sent.
 Recipients are always the team-controlled test inbox (plus-addressed per supplier) —
 never a real supplier address during the event."""
 
+import os
 from email.message import EmailMessage
 from email.utils import formatdate
 
@@ -19,8 +20,19 @@ def subject_token(request_id, supplier_id):
 
 
 def test_recipient(cfg, supplier_id):
-    local, _, domain = cfg["email"]["test_recipient"].partition("@")
+    """The team's test inbox, plus-addressed per supplier (inbox+sup_01@...) — never a real
+    supplier. RFQ_TEST_RECIPIENT in .env overrides config, so a personal address stays out of
+    the public repo."""
+    base = os.environ.get("RFQ_TEST_RECIPIENT") or cfg["email"]["test_recipient"]
+    local, _, domain = base.partition("@")
     return f"{local}+{supplier_id}@{domain}"
+
+
+def sender(cfg):
+    """Gmail only sends as the signed-in account, so over SMTP the From is that account."""
+    user = os.environ.get("SMTP_USER")
+    return os.environ.get("EMAIL_FROM") or (f"BoxSource procurement <{user}>" if user
+                                            else cfg["email"]["from"])
 
 
 def _spec_lines(spec):
@@ -40,7 +52,7 @@ def _spec_lines(spec):
 
 def _message(cfg, key, to, subject, body):
     msg = EmailMessage()
-    msg["From"] = cfg["email"]["from"]
+    msg["From"] = sender(cfg)
     msg["To"] = to
     msg["Subject"] = subject
     msg["Date"] = formatdate(localtime=True)

@@ -30,7 +30,8 @@ storage:
   sqlite_path: data/boxsource.db      # used only when backend is sqlite; tests use their own
 
 email:
-  transport: file                     # file (local .eml) | smtp (team test inbox, for the demo)
+  transport: auto                     # auto: smtp when SMTP_HOST + SMTP_PASS are in .env, else file
+                                      # (tests always pin file, so they never send real email)
   outbox_dir: data/outbox
   inbox_dir: data/inbox
   from: "BoxSource <boxsource@example.invalid>"
